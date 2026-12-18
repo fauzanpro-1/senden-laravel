@@ -9,74 +9,59 @@ class OrderHistoryController extends Controller
 {
     public function index(Request $request): View
     {
+        $orders = auth()->user()
+            ->shipments()
+            ->latest()
+            ->get()
+            ->map(function ($shipment) {
+                $statusLabels = [
+                    'pending' => 'Menunggu',
+                    'processing' => 'Diproses',
+                    'completed' => 'Selesai',
+                    'cancelled' => 'Dibatalkan',
+                ];
+
+                return [
+                    'id' => 'SND-' . $shipment->created_at->format('Ymd') . '-' . str_pad($shipment->id, 3, '0', STR_PAD_LEFT),
+                    'database_id' => $shipment->id,
+                    'status' => $statusLabels[$shipment->status] ?? ucfirst($shipment->status),
+                    'status_key' => match ($shipment->status) {
+                        'pending' => 'menunggu',
+                        'processing' => 'diproses',
+                        'completed' => 'selesai',
+                        'cancelled' => 'dibatalkan',
+                        default => 'menunggu',
+                    },
+                    'origin_city' => $shipment->origin_city,
+                    'destination_city' => $shipment->destination_city,
+                    'vehicle' => $shipment->vehicle_type === 'motor' ? 'Motor' : 'Mobil',
+                    'date' => $shipment->created_at->format('d M Y'),
+                    'price' => $shipment->estimated_price,
+                ];
+            })
+            ->toArray();
+
         return view('orders.index', [
             'activeTab' => 'orders',
-            'orders' => $request->session()->get('senden_orders', $this->sampleOrders()),
+            'orders' => $orders,
         ]);
     }
 
     public function profile(Request $request): View
     {
+        $user = auth()->user();
+
         return view('orders.index', [
             'activeTab' => 'profile',
-            'orders' => $request->session()->get('senden_orders', $this->sampleOrders()),
+            'orders' => [],
             'profile' => [
-                'name' => 'Fauzan Pratama',
-                'email' => 'fauzan.pratama@gmail.com',
-                'phone' => '0812-3456-7890',
-                'city' => 'Bandung',
-                'member_since' => 'Desember 2026',
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => '-',
+                'city' => '-',
+                'member_since' => $user->created_at->translatedFormat('F Y'),
                 'balance' => 250000,
             ],
         ]);
-    }
-
-    /**
-     * @return list<array{id: string, status: string, status_key: string, origin_city: string, destination_city: string, vehicle: string, date: string, price: int}>
-     */
-    private function sampleOrders(): array
-    {
-        return [
-            [
-                'id' => 'SND-20261216-014',
-                'status' => 'Menunggu',
-                'status_key' => 'menunggu',
-                'origin_city' => 'Jakarta Selatan',
-                'destination_city' => 'Bandung',
-                'vehicle' => 'Motor',
-                'date' => '16 Des 2026',
-                'price' => 78000,
-            ],
-            [
-                'id' => 'SND-20261215-009',
-                'status' => 'Diproses',
-                'status_key' => 'diproses',
-                'origin_city' => 'Tangerang',
-                'destination_city' => 'Semarang',
-                'vehicle' => 'Mobil',
-                'date' => '15 Des 2026',
-                'price' => 340000,
-            ],
-            [
-                'id' => 'SND-20261212-003',
-                'status' => 'Selesai',
-                'status_key' => 'selesai',
-                'origin_city' => 'Jakarta Pusat',
-                'destination_city' => 'Bogor',
-                'vehicle' => 'Motor',
-                'date' => '12 Des 2026',
-                'price' => 52000,
-            ],
-            [
-                'id' => 'SND-20261210-001',
-                'status' => 'Dibatalkan',
-                'status_key' => 'dibatalkan',
-                'origin_city' => 'Bekasi',
-                'destination_city' => 'Cirebon',
-                'vehicle' => 'Mobil',
-                'date' => '10 Des 2026',
-                'price' => 215000,
-            ],
-        ];
     }
 }
